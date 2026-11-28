@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIMPEG RS - Sistem Informasi Kepegawaian Rumah Sakit</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Tailwind Custom Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        teal: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            200: '#99f6e4',
+                            300: '#5eead4',
+                            400: '#2dd4bf',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        },
+                        medical: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-teal-100 selection:text-teal-900">
+
+    <!-- Toast Notification Container (Pengganti alert() untuk umpan balik non-intrusif) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal Konfirmasi Custom (Pengganti confirm()) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-100 transform transition-all">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-800">Konfirmasi Tindakan</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-slate-600 mb-6 leading-relaxed">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+                <button id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Wrapper Utama Aplikasi -->
+    <div class="flex h-screen overflow-hidden">
+
+        <!-- Backdrop Sidebar Mobile -->
+        <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden backdrop-blur-xs transition-opacity"></div>
+
+        <!-- Sidebar Navigasi -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-72 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static lg:inset-0 transition-transform duration-300 ease-in-out">
+            <!-- Brand / Logo Rumah Sakit -->
+            <div class="h-16 flex items-center justify-between px-6 border-b border-slate-100 bg-gradient-to-r from-teal-700 to-medical-800 text-white">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/25 shadow-inner">
+                        <i class="fa-solid fa-hospital-user text-lg text-teal-200"></i>
+                    </div>
+                    <div>
+                        <span class="font-bold text-base tracking-tight block leading-none">SIMPEG RS</span>
+                        <span class="text-[11px] text-teal-100/90 font-medium">RSUD Sehat Sejahtera</span>
+                    </div>
+                </div>
+                <button onclick="toggleSidebar()" class="lg:hidden text-white/80 hover:text-white p-1.5 rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Menu Navigasi Utama -->
+            <div class="flex-1 overflow-y-auto py-5 px-4 space-y-1.5">
+                <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Menu Utama</p>
+                
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition-all bg-teal-50 text-teal-700 border border-teal-100">
+                    <i class="fa-solid fa-chart-pie w-5 text-center"></i>
+                    <span>Dashboard Ringkasan</span>
+                </button>
+
+                <button onclick="switchTab('pegawai')" id="nav-pegawai" class="nav-item w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-user-doctor w-5 text-center"></i>
+                        <span>Data Pegawai & SDM</span>
+                    </div>
+                    <span id="badge-total-pegawai" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-600">0</span>
+                </button>
+
+                <button onclick="switchTab('shift')" id="nav-shift" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all">
+                    <i class="fa-solid fa-calendar-check w-5 text-center"></i>
+                    <span>Jadwal Shift Jaga</span>
+                </button>
+
+                <button onclick="switchTab('cuti')" id="nav-cuti" class="nav-item w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-file-medical w-5 text-center"></i>
+                        <span>Pengajuan Cuti / Izin</span>
+                    </div>
+                    <span id="badge-pending-cuti" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-700 hidden">0</span>
+                </button>
+
+                <div class="pt-4 mt-4 border-t border-slate-100">
+                    <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Sistem & GitHub Pages</p>
+                    <button onclick="switchTab('panduan')" id="nav-panduan" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all">
+                        <i class="fa-brands fa-github w-5 text-center"></i>
+                        <span>Info Deploy GitHub</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Footer Sidebar: Reset Data & Info Penyimpanan -->
+            <div class="p-4 border-t border-slate-100 bg-slate-50/70 space-y-3">
+                <div class="flex items-center gap-2.5 text-xs text-slate-500 px-1">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>Penyimpanan Lokal Aktif</span>
+                </div>
+                <button onclick="confirmResetData()" class="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 transition-all">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span>Reset Data Contoh</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Area Konten Utama -->
+        <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+            
+            <!-- Top Header Bar -->
+            <header class="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between flex-shrink-0">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 focus:outline-none">
+                        <i class="fa-solid fa-bars text-lg"></i>
+                    </button>
+                    <div>
+                        <h1 id="page-title" class="text-base sm:text-lg font-bold text-slate-800 leading-tight">Dashboard Ringkasan SDM</h1>
+                        <p id="current-date-display" class="text-xs text-slate-500 hidden sm:block">Memuat tanggal...</p>
+                    </div>
+                </div>
+
+                <!-- Aksi Cepat & Profil Admin -->
+                <div class="flex items-center gap-3">
+                    <button onclick="openEmployeeModal()" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-all">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Tambah Pegawai</span>
+                    </button>
+                    <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+                    <div class="flex items-center gap-2.5">
+                        <div class="text-right hidden md:block">
+                            <p class="text-xs font-semibold text-slate-700">Bagian SDM & Diklat</p>
+                            <p class="text-[11px] text-slate-400">Administrator RS</p>
+                        </div>
+                        <div class="w-9 h-9 rounded-full bg-teal-100 text-teal-700 border border-teal-200 flex items-center justify-center font-bold text-sm">
+                            HR
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Main Scrollable Viewport -->
+            <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
+
+                <!-- ==========================================
+                     SECTION 1: DASHBOARD RINGKASAN
+                =========================================== -->
+                <section id="section-dashboard" class="tab-section space-y-6">
+                    <!-- Banner Sambutan Medis -->
+                    <div class="rounded-2xl bg-gradient-to-r from-teal-700 via-teal-600 to-medical-700 p-6 text-white shadow-md relative overflow-hidden">
+                        <div class="relative z-10 max-w-2xl">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white/15 text-teal-50 mb-3 border border-white/20">
+                                <i class="fa-solid fa-shield-heart"></i> Sistem Terpadu Kepegawaian Rumah Sakit
+                            </span>
+                            <h2 class="text-xl sm:text-2xl font-bold mb-2">Selamat Datang di SIMPEG RSUD Sehat Sejahtera</h2>
+                            <p class="text-sm text-teal-50/90 leading-relaxed">
+                                Pantau komposisi tenaga medis dan non-medis, atur jadwal shift jaga unit pelayanan kritis, serta kelola pengajuan cuti pegawai secara real-time.
+                            </p>
+                        </div>
+                        <i class="fa-solid fa-stethoscope absolute -right-6 -bottom-8 text-[150px] text-white/10 pointer-events-none"></i>
+                    </div>
+
+                    <!-- 4 Kartu Statistik Utama -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+                        <!-- Total Pegawai -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Pegawai RS</p>
+                                    <h3 id="stat-total" class="text-3xl font-bold text-slate-800 mt-1">0</h3>
+                                </div>
+                                <div class="w-11 h-11 rounded-xl bg-medical-50 text-medical-600 flex items-center justify-center text-lg">
+                                    <i class="fa-solid fa-users"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                                <span class="text-emerald-600 font-medium"><i class="fa-solid fa-circle-check mr-1"></i><span id="stat-aktif-count">0</span> Aktif</span>
+                                <span class="text-amber-600 font-medium"><i class="fa-solid fa-plane-departure mr-1"></i><span id="stat-cuti-count">0</span> Cuti</span>
+                            </div>
+                        </div>
+
+                        <!-- Dokter Spesialis & Umum -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tenaga Dokter</p>
+                                    <h3 id="stat-dokter" class="text-3xl font-bold text-slate-800 mt-1">0</h3>
+                                </div>
+                                <div class="w-11 h-11 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-lg">
+                                    <i class="fa-solid fa-user-doctor"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                                <span>Spesialis: <strong id="stat-spesialis" class="text-slate-700">0</strong></span>
+                                <span>Umum: <strong id="stat-dokter-umum" class="text-slate-700">0</strong></span>
+                            </div>
+                        </div>
+
+                        <!-- Perawat & Bidan -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Perawat & Bidan</p>
+                                    <h3 id="stat-keperawatan" class="text-3xl font-bold text-slate-800 mt-1">0</h3>
+                                </div>
+                                <div class="w-11 h-11 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center text-lg">
+                                    <i class="fa-solid fa-user-nurse"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                                <span>Perawat: <strong id="stat-perawat" class="text-slate-700">0</strong></span>
+                                <span>Bidan: <strong id="stat-bidan" class="text-slate-700">0</strong></span>
+                            </div>
+                        </div>
+
+                        <!-- Penunjang Medis & Non-Medis -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Penunjang & Non-Medis</p>
+                                    <h3 id="stat-nonmedis" class="text-3xl font-bold text-slate-800 mt-1">0</h3>
+                                </div>
+                                <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg">
+                                    <i class="fa-solid fa-pills"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                                <span>Apoteker & Farmasi</span>
+                                <span>Administrasi & RM</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Grid Visualisasi Komposisi & Status Shift Hari Ini -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        
+                        <!-- Distribusi Status Kepegawaian & Unit -->
+                        <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs lg:col-span-2 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between mb-4">
+                                    <div>
+                                        <h3 class="text-base font-bold text-slate-800">Distribusi Status Kepegawaian</h3>
+                                        <p class="text-xs text-slate-500">Komposisi berdasarkan status ikatan kerja di rumah sakit</p>
+                                    </div>
+                                    <button onclick="switchTab('pegawai')" class="text-xs font-semibold text-teal-600 hover:text-teal-700">Lihat Semua &rarr;</button>
+                                </div>
+                                <div id="employment-distribution" class="space-y-4 mt-5">
+                                    <!-- Diisi via JavaScript -->
+                                </div>
+                            </div>
+
+                            <!-- Ringkasan Kehadiran / Shift Hari Ini -->
+                            <div class="mt-6 pt-5 border-t border-slate-100">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Ringkasan Shift Jaga Aktif Hari Ini</h4>
+                                <div class="grid grid-cols-3 gap-3">
+                                    <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-100 text-center">
+                                        <span class="text-xs font-medium text-amber-700 block"><i class="fa-solid fa-sun mr-1"></i>Shift Pagi</span>
+                                        <span id="dash-shift-pagi" class="text-xl font-bold text-amber-900 mt-1 block">0</span>
+                                        <span class="text-[11px] text-amber-600">07.00 - 14.00</span>
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-100 text-center">
+                                        <span class="text-xs font-medium text-sky-700 block"><i class="fa-solid fa-cloud-sun mr-1"></i>Shift Siang</span>
+                                        <span id="dash-shift-siang" class="text-xl font-bold text-sky-900 mt-1 block">0</span>
+                                        <span class="text-[11px] text-sky-600">14.00 - 21.00</span>
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 text-center">
+                                        <span class="text-xs font-medium text-indigo-700 block"><i class="fa-solid fa-moon mr-1"></i>Shift Malam</span>
+                                        <span id="dash-shift-malam" class="text-xl font-bold text-indigo-900 mt-1 block">0</span>
+                                        <span class="text-[11px] text-indigo-600">21.00 - 07.00</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Aktivitas Pengajuan Cuti Terbaru -->
+                        <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-col">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-800">Permohonan Cuti Terbaru</h3>
+                                    <p class="text-xs text-slate-500">Status persetujuan SDM</p>
+                                </div>
+                                <button onclick="switchTab('cuti')" class="text-xs font-semibold text-teal-600 hover:text-teal-700">Kelola &rarr;</button>
+                            </div>
+                            <div id="dashboard-recent-leaves" class="space-y-3 flex-1 overflow-y-auto">
+                                <!-- Diisi via JavaScript -->
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- ==========================================
+                     SECTION 2: MANAJEMEN DATA PEGAWAI (CRUD)
+                =========================================== -->
+                <section id="section-pegawai" class="tab-section hidden space-y-5">
+                    
+                    <!-- Toolbar Pencarian, Filter & Tambah -->
+                    <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-4">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div>
+                                <h2 class="text-lg font-bold text-slate-800">Direktori Pegawai Rumah Sakit</h2>
+                                <p class="text-xs text-slate-500">Kelola biodata, profesi medis, penempatan unit/poli, dan status kepegawaian</p>
+                            </div>
+                            <button onclick="openEmployeeModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition-all">
+                                <i class="fa-solid fa-user-plus"></i>
+                                <span>Tambah Pegawai Baru</span>
+                            </button>
+                        </div>
+
+                        <!-- Input Pencarian dan Filter -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+                            <!-- Pencarian Nama / NIP -->
+                            <div class="relative sm:col-span-2">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="text" id="search-pegawai" oninput="renderEmployeeTable()" placeholder="Cari berdasarkan Nama Lengkap atau NIP/ID..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 transition">
+                            </div>
+
+                            <!-- Filter Unit / Poli -->
+                            <div>
+                                <select id="filter-unit" onchange="renderEmployeeTable()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                                    <option value="">Semua Unit / Poli</option>
+                                    <option value="IGD">IGD (Instalasi Gawat Darurat)</option>
+                                    <option value="Poli Anak">Poli Anak</option>
+                                    <option value="Poli Penyakit Dalam">Poli Penyakit Dalam</option>
+                                    <option value="Poli Kandungan & Kebidanan">Poli Kandungan & Kebidanan</option>
+                                    <option value="Rawat Inap">Instalasi Rawat Inap</option>
+                                    <option value="Farmasi">Instalasi Farmasi</option>
+                                    <option value="Rekam Medis">Unit Rekam Medis</option>
+                                    <option value="Manajemen & Administrasi">Manajemen & Administrasi</option>
+                                </select>
+                            </div>
+
+                            <!-- Filter Profesi -->
+                            <div>
+                                <select id="filter-profesi" onchange="renderEmployeeTable()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                                    <option value="">Semua Profesi / Jabatan</option>
+                                    <option value="Dokter Spesialis">Dokter Spesialis</option>
+                                    <option value="Dokter Umum">Dokter Umum</option>
+                                    <option value="Perawat">Perawat</option>
+                                    <option value="Bidan">Bidan</option>
+                                    <option value="Apoteker">Apoteker</option>
+                                    <option value="Perekam Medis">Perekam Medis</option>
+                                    <option value="Staf Administrasi">Staf Administrasi</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabel Data Pegawai -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                        <th class="py-3.5 px-4">NIP / ID Pegawai</th>
+                                        <th class="py-3.5 px-4">Nama Lengkap</th>
+                                        <th class="py-3.5 px-4">Profesi / Jabatan</th>
+                                        <th class="py-3.5 px-4">Unit / Poli</th>
+                                        <th class="py-3.5 px-4">Status Pegawai</th>
+                                        <th class="py-3.5 px-4">Status Kehadiran</th>
+                                        <th class="py-3.5 px-4 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="employee-table-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Diisi via JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <!-- Empty State jika hasil pencarian kosong -->
+                        <div id="employee-empty-state" class="hidden py-12 px-4 text-center">
+                            <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl">
+                                <i class="fa-solid fa-user-slash"></i>
+                            </div>
+                            <h4 class="text-sm font-bold text-slate-700">Data Pegawai Tidak Ditemukan</h4>
+                            <p class="text-xs text-slate-500 mt-1">Coba ubah kata kunci pencarian atau reset filter unit dan profesi.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==========================================
+                     SECTION 3: JADWAL SHIFT JAGA MEDIS
+                =========================================== -->
+                <section id="section-shift" class="tab-section hidden space-y-5">
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">Jadwal Shift Jaga Unit Pelayanan</h2>
+                            <p class="text-xs text-slate-500">Pengaturan pembagian tugas jaga Pagi, Siang, dan Malam di setiap instalasi rumah sakit</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <select id="filter-shift-unit" onchange="renderShiftSection()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30">
+                                <option value="">Semua Unit Pelayanan</option>
+                                <option value="IGD">IGD (Gawat Darurat)</option>
+                                <option value="Rawat Inap">Instalasi Rawat Inap</option>
+                                <option value="Farmasi">Instalasi Farmasi</option>
+                                <option value="Poli Anak">Poli Anak</option>
+                                <option value="Poli Penyakit Dalam">Poli Penyakit Dalam</option>
+                                <option value="Poli Kandungan & Kebidanan">Poli Kandungan & Kebidanan</option>
+                            </select>
+                            <button onclick="openShiftModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-medical-600 hover:bg-medical-700 shadow-sm transition">
+                                <i class="fa-solid fa-calendar-plus"></i>
+                                <span>Tambah Jadwal</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 3 Kolom Shift Jaga: Pagi, Siang, Malam -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                        <!-- Kolom Shift Pagi -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
+                            <div class="p-4 bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-100 flex items-center justify-between">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center text-sm">
+                                        <i class="fa-solid fa-sun"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-amber-950">Shift Pagi</h3>
+                                        <p class="text-[11px] text-amber-700">Pukul 07.00 – 14.00 WIB</p>
+                                    </div>
+                                </div>
+                                <span id="count-shift-pagi" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-200/70 text-amber-900">0</span>
+                            </div>
+                            <div id="list-shift-pagi" class="p-4 space-y-3 flex-1"></div>
+                        </div>
+
+                        <!-- Kolom Shift Siang -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
+                            <div class="p-4 bg-gradient-to-r from-sky-50 to-cyan-50 border-b border-sky-100 flex items-center justify-between">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-lg bg-sky-500 text-white flex items-center justify-center text-sm">
+                                        <i class="fa-solid fa-cloud-sun"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-sky-950">Shift Siang</h3>
+                                        <p class="text-[11px] text-sky-700">Pukul 14.00 – 21.00 WIB</p>
+                                    </div>
+                                </div>
+                                <span id="count-shift-siang" class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-200/70 text-sky-900">0</span>
+                            </div>
+                            <div id="list-shift-siang" class="p-4 space-y-3 flex-1"></div>
+                        </div>
+
+                        <!-- Kolom Shift Malam -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
+                            <div class="p-4 bg-gradient-to-r from-indigo-50 to-slate-100 border-b border-indigo-100 flex items-center justify-between">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-sm">
+                                        <i class="fa-solid fa-moon"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-indigo-950">Shift Malam</h3>
+                                        <p class="text-[11px] text-indigo-700">Pukul 21.00 – 07.00 WIB</p>
+                                    </div>
+                                </div>
+                                <span id="count-shift-malam" class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-200/70 text-indigo-900">0</span>
+                            </div>
+                            <div id="list-shift-malam" class="p-4 space-y-3 flex-1"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==========================================
+                     SECTION 4: PENGAJUAN CUTI / IZIN PEGAWAI
+                =========================================== -->
+                <section id="section-cuti" class="tab-section hidden space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        
+                        <!-- Form Pengajuan Cuti Baru -->
+                        <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs h-fit">
+                            <div class="flex items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+                                <div class="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
+                                    <i class="fa-solid fa-file-pen"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-800">Form Pengajuan Cuti</h3>
+                                    <p class="text-xs text-slate-500">Input permohonan izin / cuti pegawai</p>
+                                </div>
+                            </div>
+
+                            <form id="leave-form" onsubmit="handleLeaveSubmit(event)" class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Pegawai</label>
+                                    <select id="leave-employee-id" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                                        <!-- Diisi dinamis oleh JS -->
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Jenis Cuti / Izin</label>
+                                    <select id="leave-type" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                                        <option value="Cuti Tahunan">Cuti Tahunan</option>
+                                        <option value="Cuti Sakit">Cuti Sakit (Surat Dokter)</option>
+                                        <option value="Cuti Melahirkan">Cuti Melahirkan</option>
+                                        <option value="Izin Tugas Belajar / Diklat">Izin Tugas Belajar / Diklat Medis</option>
+                                        <option value="Izin Keperluan Penting">Izin Keperluan Penting</option>
+                                    </select>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Mulai</label>
+                                        <input type="date" id="leave-start" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Selesai</label>
+                                        <input type="date" id="leave-end" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Keterangan / Alasan</label>
+                                    <textarea id="leave-reason" rows="3" required placeholder="Tuliskan alasan pengajuan cuti atau keterangan pengganti jaga..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"></textarea>
+                                </div>
+
+                                <button type="submit" class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-paper-plane"></i>
+                                    <span>Kirim Pengajuan Cuti</span>
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Daftar Persetujuan Cuti -->
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs lg:col-span-2 overflow-hidden flex flex-col">
+                            <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-800">Daftar Permohonan & Persetujuan Cuti</h3>
+                                    <p class="text-xs text-slate-500">Menyetujui cuti otomatis mengubah status kehadiran pegawai menjadi <strong>Cuti</strong></p>
+                                </div>
+                                <select id="filter-leave-status" onchange="renderLeaveSection()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 bg-white">
+                                    <option value="">Semua Status</option>
+                                    <option value="Menunggu">Menunggu Persetujuan</option>
+                                    <option value="Disetujui">Disetujui</option>
+                                    <option value="Ditolak">Ditolak</option>
+                                </select>
+                            </div>
+
+                            <div id="leave-list-container" class="divide-y divide-slate-100 flex-1">
+                                <!-- Diisi via JavaScript -->
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- ==========================================
+                     SECTION 5: PANDUAN GITHUB PAGES
+                =========================================== -->
+                <section id="section-panduan" class="tab-section hidden space-y-5">
+                    <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-xs max-w-4xl">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-2xl">
+                                <i class="fa-brands fa-github"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-800">Arsitektur Statis & Panduan Deploy GitHub Pages</h2>
+                                <p class="text-xs text-slate-500">Aplikasi ini dirancang 100% client-side dalam satu file <code>index.html</code></p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4 text-sm text-slate-600 leading-relaxed mt-6">
+                            <div class="p-4 rounded-xl bg-teal-50 border border-teal-100 text-teal-900">
+                                <h4 class="font-bold mb-1"><i class="fa-solid fa-database mr-1.5"></i>Mengapa Data Tetap Tersimpan di GitHub Pages?</h4>
+                                <p class="text-xs leading-relaxed">
+                                    GitHub Pages hanya melayani file statis (HTML, CSS, JS) tanpa database server (seperti MySQL/PHP). Oleh karena itu, aplikasi <strong>SIMPEG RS</strong> ini memanfaatkan Web Storage API (<code>localStorage</code>) di browser pengguna untuk menyimpan seluruh data pegawai, jadwal shift, dan pengajuan cuti secara persisten.
+                                </p>
+                            </div>
+
+                            <h3 class="text-base font-bold text-slate-800 pt-2">Langkah-Langkah Hosting Gratis di GitHub Pages:</h3>
+                            <ol class="list-decimal list-inside space-y-2.5 text-sm text-slate-700">
+                                <li>Buat repositori baru di akun GitHub Anda (misalnya: <code class="px-1.5 py-0.5 bg-slate-100 rounded text-xs font-mono">simpeg-rumah-sakit</code>).</li>
+                                <li>Simpan kode aplikasi ini dengan nama file <code class="px-1.5 py-0.5 bg-slate-100 rounded text-xs font-mono">index.html</code> lalu unggah (upload/push) ke branch <code class="px-1.5 py-0.5 bg-slate-100 rounded text-xs font-mono">main</code>.</li>
+                                <li>Buka menu <strong>Settings</strong> &rarr; <strong>Pages</strong> pada repositori GitHub Anda.</li>
+                                <li>Pada bagian <strong>Build and deployment</strong>, pilih Source: <strong>Deploy from a branch</strong>, lalu pilih branch <code class="px-1.5 py-0.5 bg-slate-100 rounded text-xs font-mono">main</code> dan folder <code class="px-1.5 py-0.5 bg-slate-100 rounded text-xs font-mono">/(root)</code>, kemudian klik <strong>Save</strong>.</li>
+                                <li>Tunggu 1–2 menit, dan aplikasi SIMPEG RS Anda siap diakses secara online melalui URL <code class="px-1.5 py-0.5 bg-slate-100 rounded text-xs font-mono">https://username.github.io/simpeg-rumah-sakit/</code>.</li>
+                            </ol>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         MODAL TAMBAH / EDIT PEGAWAI
+    =========================================== -->
+    <div id="employee-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-100 overflow-hidden my-8">
+            <div class="px-6 py-4 bg-gradient-to-r from-teal-700 to-medical-800 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-id-card-clip text-teal-200"></i>
+                    <h3 id="employee-modal-title" class="text-base font-bold">Tambah Pegawai Baru</h3>
+                </div>
+                <button onclick="closeEmployeeModal()" class="text-white/80 hover:text-white p-1 rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="employee-form" onsubmit="handleEmployeeSubmit(event)" class="p-6 space-y-4">
+                <input type="hidden" id="emp-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">NIP / ID Pegawai <span class="text-rose-500">*</span></label>
+                        <input type="text" id="emp-nip" required placeholder="Contoh: 198805122015031002" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">No. STR / SIP (Opsional)</label>
+                        <input type="text" id="emp-str" placeholder="Contoh: STR-3111100321" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Lengkap & Gelar <span class="text-rose-500">*</span></label>
+                    <input type="text" id="emp-name" required placeholder="Contoh: dr. Hendra Wijaya, Sp.PD" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Profesi / Jabatan <span class="text-rose-500">*</span></label>
+                        <select id="emp-profession" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                            <option value="Dokter Spesialis">Dokter Spesialis</option>
+                            <option value="Dokter Umum">Dokter Umum</option>
+                            <option value="Perawat">Perawat</option>
+                            <option value="Bidan">Bidan</option>
+                            <option value="Apoteker">Apoteker</option>
+                            <option value="Perekam Medis">Perekam Medis</option>
+                            <option value="Staf Administrasi">Staf Administrasi</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unit / Poli Penempatan <span class="text-rose-500">*</span></label>
+                        <select id="emp-unit" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                            <option value="IGD">IGD</option>
+                            <option value="Poli Anak">Poli Anak</option>
+                            <option value="Poli Penyakit Dalam">Poli Penyakit Dalam</option>
+                            <option value="Poli Kandungan & Kebidanan">Poli Kandungan & Kebidanan</option>
+                            <option value="Rawat Inap">Rawat Inap</option>
+                            <option value="Farmasi">Farmasi</option>
+                            <option value="Rekam Medis">Rekam Medis</option>
+                            <option value="Manajemen & Administrasi">Manajemen & Administrasi</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Status Kepegawaian <span class="text-rose-500">*</span></label>
+                        <select id="emp-employment" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                            <option value="PNS">PNS</option>
+                            <option value="PPPK">PPPK</option>
+                            <option value="Tetap RS">Tetap RS (BLUD)</option>
+                            <option value="Kontrak">Kontrak</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Status Kehadiran <span class="text-rose-500">*</span></label>
+                        <select id="emp-status" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500">
+                            <option value="Aktif">Aktif</option>
+                            <option value="Cuti">Cuti</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 flex justify-end gap-3">
+                    <button type="button" onclick="closeEmployeeModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 shadow-sm transition">Simpan Data Pegawai</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         MODAL TAMBAH JADWAL SHIFT JAGA
+    =========================================== -->
+    <div id="shift-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-100 overflow-hidden">
+            <div class="px-6 py-4 bg-medical-700 text-white flex items-center justify-between">
+                <h3 class="text-base font-bold"><i class="fa-solid fa-clock mr-2"></i>Tambah Jadwal Shift Jaga</h3>
+                <button onclick="closeShiftModal()" class="text-white/80 hover:text-white p-1 rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form onsubmit="handleShiftSubmit(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Pegawai</label>
+                    <select id="shift-emp-id" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-medical-500/30"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Waktu Shift</label>
+                        <select id="shift-type" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                            <option value="Pagi">Shift Pagi (07-14)</option>
+                            <option value="Siang">Shift Siang (14-21)</option>
+                            <option value="Malam">Shift Malam (21-07)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unit Pelayanan</label>
+                        <select id="shift-unit" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                            <option value="IGD">IGD</option>
+                            <option value="Rawat Inap">Rawat Inap</option>
+                            <option value="Farmasi">Farmasi</option>
+                            <option value="Poli Anak">Poli Anak</option>
+                            <option value="Poli Penyakit Dalam">Poli Penyakit Dalam</option>
+                            <option value="Poli Kandungan & Kebidanan">Poli Kandungan & Kebidanan</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Status Tugas Jaga</label>
+                    <select id="shift-status" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                        <option value="Terjadwal">Terjadwal</option>
+                        <option value="Sedang Bertugas">Sedang Bertugas</option>
+                        <option value="Selesai">Selesai</option>
+                        <option value="Tukar Jaga">Tukar Jaga</option>
+                    </select>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2.5">
+                    <button type="button" onclick="closeShiftModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-medical-600 hover:bg-medical-700">Simpan Jadwal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         JAVASCRIPT LOGIC & STATE MANAGEMENT
+    =========================================== -->
+    <script>
+        // Kunci Penyimpanan LocalStorage
+        const STORAGE_KEYS = {
+            EMPLOYEES: 'simpeg_rs_employees_v1',
+            SHIFTS: 'simpeg_rs_shifts_v1',
+            LEAVES: 'simpeg_rs_leaves_v1'
+        };
+
+        // Data Contoh Awal (Realistis untuk Rumah Sakit di Indonesia)
+        const INITIAL_EMPLOYEES = [
+            {
+                id: 'emp-1',
+                nip: '198204152010011008',
+                str: 'STR-3111401229',
+                name: 'dr. Ahmad Fauzi, Sp.PD',
+                profession: 'Dokter Spesialis',
+                unit: 'Poli Penyakit Dalam',
+                employment: 'PNS',
+                status: 'Aktif'
+            },
+            {
+                id: 'emp-2',
+                nip: '198609222014022003',
+                str: 'STR-3121302918',
+                name: 'dr. Ratna Sari Dewi, Sp.A',
+                profession: 'Dokter Spesialis',
+                unit: 'Poli Anak',
+                employment: 'PNS',
+                status: 'Aktif'
+            },
+            {
+                id: 'emp-3',
+                nip: '199103102018031011',
+                str: 'STR-3111100482',
+                name: 'dr. Dimas Pratama',
+                profession: 'Dokter Umum',
+                unit: 'IGD',
+                employment: 'PPPK',
+                status: 'Aktif'
+            },
+            {
+                id: 'emp-4',
+                nip: '199307182019022005',
+                str: 'STR-1201521904',
+                name: 'Ns. Siti Aminah, S.Kep',
+                profession: 'Perawat',
+                unit: 'IGD',
+                employment: 'PNS',
+                status: 'Aktif'
+            },
+            {
+                id: 'emp-5',
+                nip: '199511042020121004',
+                str: 'STR-1201611832',
+                name: 'Ns. Budi Santoso, S.Kep',
+                profession: 'Perawat',
+                unit: 'Rawat Inap',
+                employment: 'Tetap RS',
+                status: 'Aktif'
+            },
+            {
+                id: 'emp-6',
+                nip: '199402282019032009',
+                str: 'STR-1302521774',
+                name: 'Bd. Nurul Hidayah, S.Tr.Keb',
+                profession: 'Bidan',
+                unit: 'Poli Kandungan & Kebidanan',
+                employment: 'PPPK',
+                status: 'Cuti'
+            },
+            {
+                id: 'emp-7',
+                nip: '198912012016042002',
+                str: 'STRA-1989120188',
+                name: 'apt. Kartika Putri, S.Farm',
+                profession: 'Apoteker',
+                unit: 'Farmasi',
+                employment: 'PNS',
+                status: 'Aktif'
+            },
+            {
+                id: 'emp-8',
+                nip: '199708152022011007',
+                str: 'STR-1501711902',
+                name: 'Rizky Ramadhan, A.Md.RMIK',
+                profession: 'Perekam Medis',
+                unit: 'Rekam Medis',
+                employment: 'Kontrak',
+                status: 'Aktif'
+            },
+            {
+                id: 'emp-9',
+                nip: '199006122017052001',
+                str: '-',
+                name: 'Lestari Wulandari, S.E',
+                profession: 'Staf Administrasi',
+                unit: 'Manajemen & Administrasi',
+                employment: 'Tetap RS',
+                status: 'Aktif'
+            }
+        ];
+
+        const INITIAL_SHIFTS = [
+            { id: 'sh-1', employeeId: 'emp-3', shiftType: 'Pagi', unit: 'IGD', status: 'Sedang Bertugas' },
+            { id: 'sh-2', employeeId: 'emp-4', shiftType: 'Pagi', unit: 'IGD', status: 'Sedang Bertugas' },
+            { id: 'sh-3', employeeId: 'emp-7', shiftType: 'Pagi', unit: 'Farmasi', status: 'Sedang Bertugas' },
+            { id: 'sh-4', employeeId: 'emp-5', shiftType: 'Siang', unit: 'Rawat Inap', status: 'Terjadwal' },
+            { id: 'sh-5', employeeId: 'emp-1', shiftType: 'Siang', unit: 'Poli Penyakit Dalam', status: 'Terjadwal' },
+            { id: 'sh-6', employeeId: 'emp-4', shiftType: 'Malam', unit: 'IGD', status: 'Terjadwal' },
+            { id: 'sh-7', employeeId: 'emp-5', shiftType: 'Malam', unit: 'Rawat Inap', status: 'Terjadwal' }
+        ];
+
+        const INITIAL_LEAVES = [
+            {
+                id: 'lv-1',
+                employeeId: 'emp-6',
+                type: 'Cuti Melahirkan',
+                startDate: '2026-11-20',
+                endDate: '2027-02-20',
+                reason: 'Persiapan persalinan anak kedua, tugas poli dialihkan ke Bd. Maya.',
+                status: 'Disetujui',
+                createdAt: '2026-11-15'
+            },
+            {
+                id: 'lv-2',
+                employeeId: 'emp-5',
+                type: 'Cuti Tahunan',
+                startDate: '2026-12-02',
+                endDate: '2026-12-05',
+                reason: 'Keperluan acara keluarga di luar kota.',
+                status: 'Menunggu',
+                createdAt: '2026-11-27'
+            },
+            {
+                id: 'lv-3',
+                employeeId: 'emp-2',
+                type: 'Izin Tugas Belajar / Diklat',
+                startDate: '2026-12-10',
+                endDate: '2026-12-12',
+                reason: 'Mengikuti Simposium Nasional Ilmu Kesehatan Anak IDAI.',
+                status: 'Menunggu',
+                createdAt: '2026-11-28'
+            }
+        ];
+
+        // State Aplikasi
+        let employees = [];
+        let shifts = [];
+        let leaves = [];
+
+        // Inisialisasi Aplikasi saat DOM siap
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDataFromStorage();
+            updateCurrentDateDisplay();
+            setDefaultLeaveDates();
+            refreshAllViews();
+        });
+
+        // ==========================================
+        // MANAJEMEN PENYIMPANAN LOCALSTORAGE
+        // ==========================================
+        function loadDataFromStorage() {
+            try {
+                const savedEmployees = localStorage.getItem(STORAGE_KEYS.EMPLOYEES);
+                const savedShifts = localStorage.getItem(STORAGE_KEYS.SHIFTS);
+                const savedLeaves = localStorage.getItem(STORAGE_KEYS.LEAVES);
+
+                if (savedEmployees) {
+                    employees = JSON.parse(savedEmployees);
+                } else {
+                    employees = JSON.parse(JSON.stringify(INITIAL_EMPLOYEES));
+                    saveEmployees();
+                }
+
+                if (savedShifts) {
+                    shifts = JSON.parse(savedShifts);
+                } else {
+                    shifts = JSON.parse(JSON.stringify(INITIAL_SHIFTS));
+                    saveShifts();
+                }
+
+                if (savedLeaves) {
+                    leaves = JSON.parse(savedLeaves);
+                } else {
+                    leaves = JSON.parse(JSON.stringify(INITIAL_LEAVES));
+                    saveLeaves();
+                }
+            } catch (error) {
+                console.error('Gagal membaca localStorage:', error);
+                employees = JSON.parse(JSON.stringify(INITIAL_EMPLOYEES));
+                shifts = JSON.parse(JSON.stringify(INITIAL_SHIFTS));
+                leaves = JSON.parse(JSON.stringify(INITIAL_LEAVES));
+            }
+        }
+
+        function saveEmployees() {
+            localStorage.setItem(STORAGE_KEYS.EMPLOYEES, JSON.stringify(employees));
+        }
+
+        function saveShifts() {
+            localStorage.setItem(STORAGE_KEYS.SHIFTS, JSON.stringify(shifts));
+        }
+
+        function saveLeaves() {
+            localStorage.setItem(STORAGE_KEYS.LEAVES, JSON.stringify(leaves));
+        }
+
+        function confirmResetData() {
+            showConfirmDialog(
+                'Reset Data Contoh',
+                'Semua perubahan data pegawai, jadwal shift, dan riwayat cuti yang Anda buat akan dihapus dan dikembalikan ke data contoh awal rumah sakit. Lanjutkan?',
+                () => {
+                    employees = JSON.parse(JSON.stringify(INITIAL_EMPLOYEES));
+                    shifts = JSON.parse(JSON.stringify(INITIAL_SHIFTS));
+                    leaves = JSON.parse(JSON.stringify(INITIAL_LEAVES));
+                    saveEmployees();
+                    saveShifts();
+                    saveLeaves();
+                    refreshAllViews();
+                    showToast('Data berhasil dikembalikan ke data contoh awal.', 'success');
+                }
+            );
+        }
+
+        // ==========================================
+        // NAVIGASI & UI HELPERS
+        // ==========================================
+        function switchTab(tabName) {
+            // Sembunyikan semua section
+            document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+            // Tampilkan section yang dipilih
+            const targetSection = document.getElementById(`section-${tabName}`);
+            if (targetSection) targetSection.classList.remove('hidden');
+
+            // Update styling tombol navigasi sidebar
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                btn.classList.remove('bg-teal-50', 'text-teal-700', 'border', 'border-teal-100');
+                btn.classList.add('text-slate-600', 'hover:bg-slate-100', 'hover:text-slate-900');
+            });
+
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-100', 'hover:text-slate-900');
+                activeBtn.classList.add('bg-teal-50', 'text-teal-700', 'border', 'border-teal-100');
+            }
+
+            // Update Judul Header
+            const titles = {
+                dashboard: 'Dashboard Ringkasan SDM',
+                pegawai: 'Manajemen Data Pegawai RS',
+                shift: 'Jadwal Shift Jaga Medis',
+                cuti: 'Pengajuan & Persetujuan Cuti',
+                panduan: 'Panduan Deploy GitHub Pages'
+            };
+            document.getElementById('page-title').textContent = titles[tabName] || 'SIMPEG RS';
+
+            // Tutup sidebar di perangkat mobile setelah klik menu
+            if (window.innerWidth < 1024) {
+                const sidebar = document.getElementById('sidebar');
+                if (!sidebar.classList.contains('-translate-x-full')) {
+                    toggleSidebar();
+                }
+            }
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            sidebar.classList.toggle('-translate-x-full');
+            backdrop.classList.toggle('hidden');
+        }
+
+        function updateCurrentDateDisplay() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('current-date-display').textContent = now.toLocaleDateString('id-ID', options);
+        }
+
+        function setDefaultLeaveDates() {
+            const today = new Date().toISOString().split('T')[0];
+            const startInput = document.getElementById('leave-start');
+            const endInput = document.getElementById('leave-end');
+            if (startInput) startInput.value = today;
+            if (endInput) endInput.value = today;
+        }
+
+        function refreshAllViews() {
+            renderDashboard();
+            renderEmployeeTable();
+            renderShiftSection();
+            renderLeaveSection();
+            populateEmployeeDropdowns();
+            updateSidebarBadges();
+        }
+
+        function updateSidebarBadges() {
+            document.getElementById('badge-total-pegawai').textContent = employees.length;
+            const pendingCount = leaves.filter(l => l.status === 'Menunggu').length;
+            const badgeCuti = document.getElementById('badge-pending-cuti');
+            if (pendingCount > 0) {
+                badgeCuti.textContent = pendingCount;
+                badgeCuti.classList.remove('hidden');
+            } else {
+                badgeCuti.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 1. RENDER DASHBOARD RINGKASAN
+        // ==========================================
+        function renderDashboard() {
+            const total = employees.length;
+            const aktif = employees.filter(e => e.status === 'Aktif').length;
+            const cuti = employees.filter(e => e.status === 'Cuti').length;
+
+            const spesialis = employees.filter(e => e.profession === 'Dokter Spesialis').length;
+            const dokterUmum = employees.filter(e => e.profession === 'Dokter Umum').length;
+            const perawat = employees.filter(e => e.profession === 'Perawat').length;
+            const bidan = employees.filter(e => e.profession === 'Bidan').length;
+            const nonMedis = employees.filter(e => !['Dokter Spesialis', 'Dokter Umum', 'Perawat', 'Bidan'].includes(e.profession)).length;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-aktif-count').textContent = aktif;
+            document.getElementById('stat-cuti-count').textContent = cuti;
+
+            document.getElementById('stat-dokter').textContent = spesialis + dokterUmum;
+            document.getElementById('stat-spesialis').textContent = spesialis;
+            document.getElementById('stat-dokter-umum').textContent = dokterUmum;
+
+            document.getElementById('stat-keperawatan').textContent = perawat + bidan;
+            document.getElementById('stat-perawat').textContent = perawat;
+            document.getElementById('stat-bidan').textContent = bidan;
+
+            document.getElementById('stat-nonmedis').textContent = nonMedis;
+
+            // Shift stats
+            document.getElementById('dash-shift-pagi').textContent = shifts.filter(s => s.shiftType === 'Pagi').length;
+            document.getElementById('dash-shift-siang').textContent = shifts.filter(s => s.shiftType === 'Siang').length;
+            document.getElementById('dash-shift-malam').textContent = shifts.filter(s => s.shiftType === 'Malam').length;
+
+            // Distribusi Status Kepegawaian (Progress Bars)
+            const statuses = [
+                { label: 'PNS (Pegawai Negeri Sipil)', key: 'PNS', color: 'bg-teal-600' },
+                { label: 'PPPK (Pegawai Pemerintah dgn Perjanjian Kerja)', key: 'PPPK', color: 'bg-medical-600' },
+                { label: 'Pegawai Tetap RS (BLUD)', key: 'Tetap RS', color: 'bg-cyan-500' },
+                { label: 'Pegawai Kontrak / Mitra', key: 'Kontrak', color: 'bg-indigo-500' }
+            ];
+
+            const distContainer = document.getElementById('employment-distribution');
+            distContainer.innerHTML = statuses.map(st => {
+                const count = employees.filter(e => e.employment === st.key).length;
+                const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+                return `
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1.5">
+                            <span class="text-slate-700">${st.label}</span>
+                            <span class="text-slate-600 font-semibold">${count} Pegawai (${pct}%)</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="${st.color} h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Permohonan Cuti Terbaru di Dashboard
+            const recentLeavesContainer = document.getElementById('dashboard-recent-leaves');
+            const recentLeaves = [...leaves].reverse().slice(0, 4);
+
+            if (recentLeaves.length === 0) {
+                recentLeavesContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">Belum ada data pengajuan cuti.</p>`;
+            } else {
+                recentLeavesContainer.innerHTML = recentLeaves.map(lv => {
+                    const emp = employees.find(e => e.id === lv.employeeId);
+                    const empName = emp ? emp.name : 'Pegawai Dihapus';
+                    const empUnit = emp ? emp.unit : '-';
+                    const badgeClass = lv.status === 'Disetujui'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : lv.status === 'Ditolak'
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-amber-50 text-amber-700 border-amber-200';
+
+                    return `
+                        <div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-slate-50 transition">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-slate-800 truncate">${escapeHTML(empName)}</p>
+                                    <p class="text-[11px] text-slate-500">${escapeHTML(empUnit)} &bull; ${escapeHTML(lv.type)}</p>
+                                </div>
+                                <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full border flex-shrink-0 ${badgeClass}">
+                                    ${lv.status}
+                                </span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-2">
+                                <i class="fa-regular fa-calendar mr-1"></i>${formatDateIndo(lv.startDate)} s/d ${formatDateIndo(lv.endDate)}
+                            </p>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // ==========================================
+        // 2. MANAJEMEN DATA PEGAWAI (CRUD)
+        // ==========================================
+        function renderEmployeeTable() {
+            const searchQuery = document.getElementById('search-pegawai').value.toLowerCase().trim();
+            const filterUnit = document.getElementById('filter-unit').value;
+            const filterProfesi = document.getElementById('filter-profesi').value;
+
+            const filtered = employees.filter(emp => {
+                const matchSearch = emp.name.toLowerCase().includes(searchQuery) || emp.nip.toLowerCase().includes(searchQuery);
+                const matchUnit = filterUnit === '' || emp.unit === filterUnit;
+                const matchProfesi = filterProfesi === '' || emp.profession === filterProfesi;
+                return matchSearch && matchUnit && matchProfesi;
+            });
+
+            const tbody = document.getElementById('employee-table-body');
+            const emptyState = document.getElementById('employee-empty-state');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filtered.map(emp => {
+                const isAktif = emp.status === 'Aktif';
+                const statusBadge = isAktif
+                    ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Aktif</span>`
+                    : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Cuti</span>`;
+
+                const employmentColors = {
+                    'PNS': 'bg-teal-50 text-teal-700 border-teal-200',
+                    'PPPK': 'bg-medical-50 text-medical-700 border-medical-200',
+                    'Tetap RS': 'bg-cyan-50 text-cyan-700 border-cyan-200',
+                    'Kontrak': 'bg-slate-100 text-slate-700 border-slate-200'
+                };
+                const empBadgeClass = employmentColors[emp.employment] || 'bg-slate-100 text-slate-700';
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-3.5 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">
+                            <span class="font-semibold text-slate-800 block">${escapeHTML(emp.nip)}</span>
+                            ${emp.str && emp.str !== '-' ? `<span class="text-[10px] text-slate-400">${escapeHTML(emp.str)}</span>` : ''}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-teal-100/70 text-teal-800 font-bold text-xs flex items-center justify-center flex-shrink-0">
+                                    ${getInitials(emp.name)}
+                                </div>
+                                <span class="font-semibold text-slate-800">${escapeHTML(emp.name)}</span>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 text-slate-700 whitespace-nowrap">${escapeHTML(emp.profession)}</td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
+                                <i class="fa-solid fa-hospital text-teal-600 text-[11px]"></i>
+                                ${escapeHTML(emp.unit)}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${empBadgeClass}">
+                                ${escapeHTML(emp.employment)}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">${statusBadge}</td>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button onclick="openEmployeeModal('${emp.id}')" title="Edit Data" class="p-2 rounded-lg text-medical-600 hover:bg-medical-50 transition">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button onclick="deleteEmployee('${emp.id}')" title="Hapus Pegawai" class="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openEmployeeModal(empId = null) {
+            const modal = document.getElementById('employee-modal');
+            const title = document.getElementById('employee-modal-title');
+            const form = document.getElementById('employee-form');
+            form.reset();
+
+            if (empId) {
+                const emp = employees.find(e => e.id === empId);
+                if (!emp) return;
+                title.textContent = 'Edit Data Pegawai';
+                document.getElementById('emp-id').value = emp.id;
+                document.getElementById('emp-nip').value = emp.nip;
+                document.getElementById('emp-str').value = emp.str === '-' ? '' : emp.str;
+                document.getElementById('emp-name').value = emp.name;
+                document.getElementById('emp-profession').value = emp.profession;
+                document.getElementById('emp-unit').value = emp.unit;
+                document.getElementById('emp-employment').value = emp.employment;
+                document.getElementById('emp-status').value = emp.status;
+            } else {
+                title.textContent = 'Tambah Pegawai Baru';
+                document.getElementById('emp-id').value = '';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEmployeeModal() {
+            const modal = document.getElementById('employee-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleEmployeeSubmit(event) {
+            event.preventDefault();
+            const id = document.getElementById('emp-id').value;
+            const nip = document.getElementById('emp-nip').value.trim();
+            const str = document.getElementById('emp-str').value.trim() || '-';
+            const name = document.getElementById('emp-name').value.trim();
+            const profession = document.getElementById('emp-profession').value;
+            const unit = document.getElementById('emp-unit').value;
+            const employment = document.getElementById('emp-employment').value;
+            const status = document.getElementById('emp-status').value;
+
+            if (id) {
+                // Mode Edit
+                const index = employees.findIndex(e => e.id === id);
+                if (index !== -1) {
+                    employees[index] = { id, nip, str, name, profession, unit, employment, status };
+                    showToast(`Data pegawai ${name} berhasil diperbarui.`, 'success');
+                }
+            } else {
+                // Cek duplikasi NIP
+                if (employees.some(e => e.nip === nip)) {
+                    showToast('NIP/ID Pegawai sudah terdaftar di sistem!', 'error');
+                    return;
+                }
+                const newEmp = {
+                    id: 'emp-' + Date.now(),
+                    nip,
+                    str,
+                    name,
+                    profession,
+                    unit,
+                    employment,
+                    status
+                };
+                employees.unshift(newEmp);
+                showToast(`Pegawai baru ${name} berhasil ditambahkan.`, 'success');
+            }
+
+            saveEmployees();
+            closeEmployeeModal();
+            refreshAllViews();
+        }
+
+        function deleteEmployee(empId) {
+            const emp = employees.find(e => e.id === empId);
+            if (!emp) return;
+
+            showConfirmDialog(
+                'Hapus Data Pegawai',
+                `Apakah Anda yakin ingin menghapus data ${emp.name} (${emp.nip}) dari sistem kepegawaian? Jadwal shift terkait juga akan dihapus.`,
+                () => {
+                    employees = employees.filter(e => e.id !== empId);
+                    shifts = shifts.filter(s => s.employeeId !== empId);
+                    saveEmployees();
+                    saveShifts();
+                    refreshAllViews();
+                    showToast(`Data pegawai ${emp.name} telah dihapus.`, 'info');
+                }
+            );
+        }
+
+        // ==========================================
+        // 3. JADWAL SHIFT JAGA MEDIS
+        // ==========================================
+        function renderShiftSection() {
+            const unitFilter = document.getElementById('filter-shift-unit').value;
+            const shiftTypes = ['Pagi', 'Siang', 'Malam'];
+
+            shiftTypes.forEach(type => {
+                const key = type.toLowerCase();
+                const filteredShifts = shifts.filter(s => s.shiftType === type && (unitFilter === '' || s.unit === unitFilter));
+                
+                document.getElementById(`count-shift-${key}`).textContent = filteredShifts.length;
+                const container = document.getElementById(`list-shift-${key}`);
+
+                if (filteredShifts.length === 0) {
+                    container.innerHTML = `
+                        <div class="text-center py-8 px-3 border border-dashed border-slate-200 rounded-xl">
+                            <p class="text-xs text-slate-400">Tidak ada petugas terjadwal pada shift ini.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                container.innerHTML = filteredShifts.map(sh => {
+                    const emp = employees.find(e => e.id === sh.employeeId);
+                    const empName = emp ? emp.name : 'Pegawai Tidak Ditemukan';
+                    const empProf = emp ? emp.profession : '-';
+                    const isCuti = emp && emp.status === 'Cuti';
+
+                    const statusStyles = {
+                        'Sedang Bertugas': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                        'Terjadwal': 'bg-slate-100 text-slate-700 border-slate-200',
+                        'Selesai': 'bg-blue-50 text-blue-700 border-blue-200',
+                        'Tukar Jaga': 'bg-amber-50 text-amber-700 border-amber-200'
+                    };
+
+                    return `
+                        <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/40 hover:bg-white hover:shadow-xs transition space-y-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-teal-100/80 text-teal-800 mb-1">
+                                        ${escapeHTML(sh.unit)}
+                                    </span>
+                                    <h4 class="text-sm font-bold text-slate-800 leading-snug">${escapeHTML(empName)}</h4>
+                                    <p class="text-xs text-slate-500">${escapeHTML(empProf)}</p>
+                                </div>
+                                <button onclick="deleteShift('${sh.id}')" title="Hapus Jadwal" class="text-slate-400 hover:text-rose-600 p-1 transition">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+
+                            ${isCuti ? `<div class="text-[11px] text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200"><i class="fa-solid fa-circle-exclamation mr-1"></i>Pegawai sedang status Cuti</div>` : ''}
+
+                            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                                <span class="text-[11px] text-slate-400">Status Jaga:</span>
+                                <select onchange="updateShiftStatus('${sh.id}', this.value)" class="text-xs font-semibold px-2.5 py-1 rounded-lg border cursor-pointer focus:outline-none ${statusStyles[sh.status] || 'bg-slate-100'}">
+                                    <option value="Terjadwal" ${sh.status === 'Terjadwal' ? 'selected' : ''}>Terjadwal</option>
+                                    <option value="Sedang Bertugas" ${sh.status === 'Sedang Bertugas' ? 'selected' : ''}>Sedang Bertugas</option>
+                                    <option value="Selesai" ${sh.status === 'Selesai' ? 'selected' : ''}>Selesai</option>
+                                    <option value="Tukar Jaga" ${sh.status === 'Tukar Jaga' ? 'selected' : ''}>Tukar Jaga</option>
+                                </select>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            });
+        }
+
+        function openShiftModal() {
+            const modal = document.getElementById('shift-modal');
+            populateEmployeeDropdowns();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeShiftModal() {
+            const modal = document.getElementById('shift-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleShiftSubmit(event) {
+            event.preventDefault();
+            const employeeId = document.getElementById('shift-emp-id').value;
+            const shiftType = document.getElementById('shift-type').value;
+            const unit = document.getElementById('shift-unit').value;
+            const status = document.getElementById('shift-status').value;
+
+            shifts.push({
+                id: 'sh-' + Date.now(),
+                employeeId,
+                shiftType,
+                unit,
+                status
+            });
+
+            saveShifts();
+            closeShiftModal();
+            refreshAllViews();
+            showToast('Jadwal shift jaga berhasil ditambahkan.', 'success');
+        }
+
+        function updateShiftStatus(shiftId, newStatus) {
+            const idx = shifts.findIndex(s => s.id === shiftId);
+            if (idx !== -1) {
+                shifts[idx].status = newStatus;
+                saveShifts();
+                renderShiftSection();
+                showToast(`Status shift diubah menjadi "${newStatus}".`, 'info');
+            }
+        }
+
+        function deleteShift(shiftId) {
+            shifts = shifts.filter(s => s.id !== shiftId);
+            saveShifts();
+            refreshAllViews();
+            showToast('Jadwal shift dihapus.', 'info');
+        }
+
+        // ==========================================
+        // 4. PENGAJUAN CUTI / IZIN PEGAWAI
+        // ==========================================
+        function populateEmployeeDropdowns() {
+            const optionsHTML = employees.map(emp => 
+                `<option value="${emp.id}">${escapeHTML(emp.name)} (${escapeHTML(emp.unit)})</option>`
+            ).join('');
+
+            const leaveSelect = document.getElementById('leave-employee-id');
+            const shiftSelect = document.getElementById('shift-emp-id');
+            if (leaveSelect) leaveSelect.innerHTML = optionsHTML;
+            if (shiftSelect) shiftSelect.innerHTML = optionsHTML;
+        }
+
+        function handleLeaveSubmit(event) {
+            event.preventDefault();
+            const employeeId = document.getElementById('leave-employee-id').value;
+            const type = document.getElementById('leave-type').value;
+            const startDate = document.getElementById('leave-start').value;
+            const endDate = document.getElementById('leave-end').value;
+            const reason = document.getElementById('leave-reason').value.trim();
+
+            if (new Date(endDate) < new Date(startDate)) {
+                showToast('Tanggal selesai cuti tidak boleh lebih awal dari tanggal mulai!', 'error');
+                return;
+            }
+
+            const newLeave = {
+                id: 'lv-' + Date.now(),
+                employeeId,
+                type,
+                startDate,
+                endDate,
+                reason,
+                status: 'Menunggu',
+                createdAt: new Date().toISOString().split('T')[0]
+            };
+
+            leaves.unshift(newLeave);
+            saveLeaves();
+            document.getElementById('leave-reason').value = '';
+            refreshAllViews();
+            showToast('Pengajuan cuti berhasil dikirim dan menunggu persetujuan.', 'success');
+        }
+
+        function renderLeaveSection() {
+            const filterStatus = document.getElementById('filter-leave-status').value;
+            const filtered = leaves.filter(l => filterStatus === '' || l.status === filterStatus);
+            const container = document.getElementById('leave-list-container');
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="py-12 px-4 text-center">
+                        <p class="text-sm font-medium text-slate-500">Tidak ada data pengajuan cuti yang sesuai filter.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(lv => {
+                const emp = employees.find(e => e.id === lv.employeeId);
+                const empName = emp ? emp.name : 'Pegawai Dihapus';
+                const empMeta = emp ? `${emp.profession} &bull; ${emp.unit}` : '-';
+
+                const badgeStyles = {
+                    'Menunggu': 'bg-amber-50 text-amber-700 border-amber-200',
+                    'Disetujui': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                    'Ditolak': 'bg-rose-50 text-rose-700 border-rose-200'
+                };
+
+                return `
+                    <div class="p-5 hover:bg-slate-50/60 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h4 class="text-sm font-bold text-slate-800">${escapeHTML(empName)}</h4>
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeStyles[lv.status]}">
+                                    ${lv.status}
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-500">${empMeta}</p>
+                            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-700 pt-1">
+                                <span class="font-semibold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-md">${escapeHTML(lv.type)}</span>
+                                <span><i class="fa-regular fa-calendar-days text-slate-400 mr-1"></i>${formatDateIndo(lv.startDate)} &mdash; ${formatDateIndo(lv.endDate)}</span>
+                            </div>
+                            <p class="text-xs text-slate-600 italic pt-1">"${escapeHTML(lv.reason)}"</p>
+                        </div>
+
+                        <div class="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
+                            ${lv.status === 'Menunggu' ? `
+                                <button onclick="processLeave('${lv.id}', 'Disetujui')" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-check"></i> Setujui
+                                </button>
+                                <button onclick="processLeave('${lv.id}', 'Ditolak')" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-xmark"></i> Tolak
+                                </button>
+                            ` : `
+                                <button onclick="deleteLeaveRecord('${lv.id}')" title="Hapus Riwayat" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            `}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function processLeave(leaveId, decision) {
+            const leaveIdx = leaves.findIndex(l => l.id === leaveId);
+            if (leaveIdx === -1) return;
+
+            leaves[leaveIdx].status = decision;
+            saveLeaves();
+
+            // Sinkronisasi otomatis ke status kehadiran pegawai jika disetujui
+            if (decision === 'Disetujui') {
+                const empIdx = employees.findIndex(e => e.id === leaves[leaveIdx].employeeId);
+                if (empIdx !== -1) {
+                    employees[empIdx].status = 'Cuti';
+                    saveEmployees();
+                }
+                showToast('Pengajuan cuti disetujui. Status pegawai otomatis diubah menjadi Cuti.', 'success');
+            } else {
+                showToast('Pengajuan cuti telah ditolak.', 'info');
+            }
+
+            refreshAllViews();
+        }
+
+        function deleteLeaveRecord(leaveId) {
+            leaves = leaves.filter(l => l.id !== leaveId);
+            saveLeaves();
+            refreshAllViews();
+            showToast('Riwayat pengajuan cuti dihapus.', 'info');
+        }
+
+        // ==========================================
+        // UTILITAS & KOMPONEN NOTIFIKASI CUSTOM
+        // ==========================================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const config = {
+                success: { bg: 'bg-teal-800 text-white border-teal-700', icon: 'fa-circle-check text-teal-300' },
+                error: { bg: 'bg-rose-800 text-white border-rose-700', icon: 'fa-circle-exclamation text-rose-300' },
+                info: { bg: 'bg-slate-800 text-white border-slate-700', icon: 'fa-circle-info text-sky-300' }
+            };
+            const style = config[type] || config.info;
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-xs font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${style.bg}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${style.icon} text-base"></i>
+                <span class="flex-1 leading-snug">${escapeHTML(message)}</span>
+            `;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function showConfirmDialog(title, message, onConfirmCallback) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+            const close = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            okBtn.onclick = () => {
+                close();
+                onConfirmCallback();
+            };
+            cancelBtn.onclick = close;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function formatDateIndo(dateStr) {
+            if (!dateStr) return '-';
+            const date = new Date(dateStr + 'T00:00:00');
+            return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function getInitials(name) {
+            const cleanName = name.replace(/^(dr\.|Ns\.|Bd\.|apt\.)\s+/i, '');
+            const parts = cleanName.split(' ');
+            if (parts.length >= 2) {
+                return (parts[0][0] + parts[1][0]).toUpperCase();
+            }
+            return cleanName.substring(0, 2).toUpperCase();
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
